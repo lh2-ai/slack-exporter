@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slack Full Export</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1d2330; --muted: #667085; --line: #e4e7ec;
+  --accent: #3b5bdb; --accent-ink: #ffffff; --ok: #1f8a4c; --warn: #b26b00; --bad: #c4321c;
+  --track: #edf0f4; --code: #f2f4f7; --pill: #eef1f6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151b; --card: #1a1e26; --ink: #e6e9ef; --muted: #98a2b3; --line: #2a303b;
+    --accent: #7c95f5; --accent-ink: #0d1020; --ok: #4cc38a; --warn: #f0b44c; --bad: #f07a65;
+    --track: #262c36; --code: #151920; --pill: #252b35;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 28px 16px 60px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+.sub { color: var(--muted); margin: 0 0 22px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+label { display: block; font-weight: 600; margin: 12px 0 4px; }
+.hint { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+input[type=text], textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--bg); color: var(--ink); font: inherit; }
+textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; min-height: 84px; resize: vertical; }
+textarea.masked { -webkit-text-security: disc; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-weight: 400; }
+.check input { margin-top: 3px; }
+button { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 13px;
+  border-radius: 7px; font: inherit; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button.danger { color: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+a.btn { text-decoration: none; display: inline-block; }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 7px; padding: 10px; margin: 10px 0 0;
+  white-space: pre-wrap; word-break: break-word; font-size: 12px; max-height: 320px; overflow: auto; }
+pre.err { border-color: var(--bad); color: var(--bad); }
+.msg { margin-top: 10px; font-size: 13px; }
+.msg.bad { color: var(--bad); }
+.job-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.job-title { font-weight: 650; font-size: 15px; word-break: break-word; }
+.meta { color: var(--muted); font-size: 12.5px; }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--pill); white-space: nowrap; }
+.pill.running, .pill.stopping { color: var(--accent); }
+.pill.finished { color: var(--ok); }
+.pill.finished_with_gaps, .pill.retrying, .pill.stopped, .pill.interrupted, .pill.server_stopped { color: var(--warn); }
+.pill.failed, .pill.needs_attention { color: var(--bad); }
+.bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 18px; margin-top: 14px; }
+.bar-label { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+.bar-label span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.track { height: 7px; background: var(--track); border-radius: 9px; overflow: hidden; }
+.fill { height: 100%; background: var(--accent); border-radius: 9px; transition: width .4s; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 14px; }
+.stat { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.stat b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 12px; }
+.note { margin-top: 10px; font-size: 12.5px; color: var(--warn); }
+details { margin-top: 12px; }
+summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; margin-top: 8px; }
+th, td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+.empty { color: var(--muted); text-align: center; padding: 26px; }
+.info { font-size: 12.5px; color: var(--muted); }
+.info li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Slack Full Export</h1>
+  <p class="sub">Exports every channel, DM, thread and file your tokens can read. If it stops, crashes or the
+    machine restarts, Resume carries on from where it stopped.</p>
+
+  <section class="card">
+    <h2>New export</h2>
+    <label for="label">Name <span class="hint">(optional)</span></label>
+    <input id="label" type="text" placeholder="e.g. acme workspace, December" maxlength="80">
+
+    <label for="tokens">Tokens <span class="hint">one per line: xoxp- user tokens (and optionally an xoxb- bot token)</span></label>
+    <textarea id="tokens" class="masked" spellcheck="false" autocomplete="off"
+      placeholder="xoxp-...&#10;xoxp-..."></textarea>
+    <div class="row" style="margin-top:6px"><button id="toggle" type="button">Show tokens</button></div>
+
+    <label class="check"><input id="keep" type="checkbox">
+      <span>Keep the tokens on this server so the export resumes by itself after a server or machine restart
+      <span class="hint">(saved to the job folder with owner-only permissions; deleted with the job). Leave it off and you paste them again to resume after a restart.</span></span></label>
+
+    <div class="row">
+      <button id="checkBtn" type="button">Check tokens</button>
+      <button id="startBtn" class="primary" type="button">Start export</button>
+    </div>
+    <div id="formMsg" class="msg"></div>
+    <pre id="checkOut" hidden></pre>
+
+    <details>
+      <summary>What each token can reach</summary>
+      <ul class="info">
+        <li><b>User token (xoxp-)</b>: every public channel, plus the private channels, DMs and group DMs that this person is in, plus their reminders and saved items.</li>
+        <li><b>Bot token (xoxb-)</b>: only channels the app has been added to.</li>
+        <li>On the Pro plan nobody can read other people's DMs. For every DM, every member authorizes the app and you paste all their tokens. Each conversation is exported once, whichever token sees it.</li>
+        <li>The Slack app must be an internal app that is not distributed, or Slack throttles message reads to about one request a minute.</li>
+      </ul>
+    </details>
+  </section>
+
+  <h2 style="margin:26px 0 12px">Exports</h2>
+  <div id="jobs"><div class="card empty">Loading…</div></div>
+  <p class="info" id="dataDir"></p>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = n => (n ?? 0).toLocaleString();
+const bytes = n => { n = n || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + " " + u[i]; };
+const ago = iso => { if (!iso) return ""; const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  return s < 60 ? Math.round(s) + "s ago" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(iso).toLocaleString(); };
+const STATUS = { new: "Starting", running: "Running", stopping: "Stopping…", stopped: "Stopped", retrying: "Will retry",
+  failed: "Failed", needs_attention: "Needs attention", interrupted: "Interrupted", server_stopped: "Server stopped",
+  finished: "Finished", finished_with_gaps: "Finished, with gaps" };
+
+async function api(method, path, body) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  let data = {}; try { data = await r.json(); } catch (e) {}
+  if (!r.ok) { const err = new Error(data.error || ("HTTP " + r.status)); err.data = data; throw err; }
+  return data;
+}
+function tokensFrom(el) { return el.value.split(/[\s,]+/).filter(Boolean); }
+function setMsg(el, text, bad) { el.textContent = text || ""; el.className = "msg" + (bad ? " bad" : ""); }
+
+$("#toggle").onclick = () => { const t = $("#tokens"); t.classList.toggle("masked");
+  $("#toggle").textContent = t.classList.contains("masked") ? "Show tokens" : "Hide tokens"; };
+
+$("#checkBtn").onclick = async () => {
+  const b = $("#checkBtn"), out = $("#checkOut"); b.disabled = true; setMsg($("#formMsg"), "Checking tokens and counting what they can reach…");
+  try { const r = await api("POST", "/api/check", { tokens: tokensFrom($("#tokens")) });
+    out.hidden = false; out.className = r.ok ? "" : "err"; out.textContent = r.output; setMsg($("#formMsg"), r.ok ? "" : "The check found a problem.", !r.ok);
+  } catch (e) { setMsg($("#formMsg"), e.message, true); }
+  b.disabled = false;
+};
+
+$("#startBtn").onclick = async () => {
+  const b = $("#startBtn"); b.disabled = true;
+  try { await api("POST", "/api/jobs", { label: $("#label").value, tokens: tokensFrom($("#tokens")), keep_tokens: $("#keep").checked });
+    $("#tokens").value = ""; $("#label").value = ""; $("#checkOut").hidden = true; setMsg($("#formMsg"), "Started.");
+    refresh();
+  } catch (e) { setMsg($("#formMsg"), e.message, true); }
+  b.disabled = false;
+};
+
+const openLogs = new Set(), resumeBoxes = new Set(), openGaps = new Set();
+let lastJobs = [];
+
+function bar(label, done, total, unknown) {
+  const pct = total ? Math.min(100, done / total * 100) : 0;
+  return `<div><div class="bar-label"><span>${label}</span><span>${unknown ? num(done) : num(done) + " / " + num(total)}</span></div>
+    <div class="track"><div class="fill" style="width:${unknown ? 100 : pct}%;${unknown ? "opacity:.25" : ""}"></div></div></div>`;
+}
+
+function jobCard(j) {
+  const p = j.progress || {}, s = j.summary;
+  const st = j.status, active = j.running;
+  const canResume = !active && ["stopped", "failed", "interrupted", "needs_attention", "server_stopped", "retrying", "finished_with_gaps"].includes(st);
+  const resumeLabel = st === "retrying" ? "Retry now" : st === "finished_with_gaps" ? "Retry what was missed" : "Resume";
+  let h = `<section class="card" data-id="${j.id}">
+    <div class="job-head"><div>
+      <div class="job-title">${esc(j.label)}</div>
+      <div class="meta">${j.team ? esc(j.team) + " · " : ""}started ${ago(j.created)} · ${j.run_count} run${j.run_count === 1 ? "" : "s"} · ${bytes(j.size_bytes)} on disk${j.keep_tokens ? " · tokens saved on server" : ""}</div>
+    </div><span class="pill ${st}">${STATUS[st] || esc(st)}${st === "retrying" && j.retry_in != null ? " in " + j.retry_in + "s" : ""}</span></div>`;
+
+  if (p.conversations_total !== undefined) {
+    h += `<div class="bars">
+      ${bar("Conversations", p.conversations_done, p.conversations_total)}
+      ${bar("Threads (this run)", p.threads_done, p.threads_queued)}
+      ${bar("Files", p.files_done, p.files_known)}
+    </div>
+    <div class="stats">
+      <div class="stat"><b>${num(p.messages_this_run)}</b><span>messages this run</span></div>
+      <div class="stat"><b>${num(p.replies_this_run)}</b><span>thread replies this run</span></div>
+      <div class="stat"><b>${bytes(p.file_bytes_this_run)}</b><span>files this run</span></div>
+      <div class="stat"><b>${num(p.rate_limited_total)}</b><span>rate-limit pauses</span></div>
+    </div>`;
+    const paused = Object.entries(p.rate_limits || {}).filter(([, v]) => v.paused).map(([k]) => k);
+    if (active && paused.length) h += `<div class="note">Slack asked to slow down; paused for a few seconds: ${esc(paused.join(", "))}</div>`;
+    if (active && p.updated_utc && (Date.now() - Date.parse(p.updated_utc)) > 90000)
+      h += `<div class="note">No progress update for ${ago(p.updated_utc).replace(" ago", "")}. Large conversations and long waits for Slack are normal; check the log.</div>`;
+  } else if (active) {
+    h += `<div class="meta" style="margin-top:12px">Connecting to Slack and listing conversations…</div>`;
+  }
+
+  if (j.last_error && !active) h += `<pre class="err">${esc(j.last_error)}</pre>`;
+  if (st === "needs_attention") h += `<div class="note">This will not fix itself: replace the token named above, then Resume.</div>`;
+
+  if (s) {
+    const cov = s.coverage_by_type || {}, names = { public_channel: "Public channels", private_channel: "Private channels", mpim: "Group DMs", im: "DMs" };
+    h += `<details ${st.startsWith("finished") ? "open" : ""}><summary>Result</summary><table><tr><th>Type</th><th>Exported</th><th>Not exported</th></tr>`;
+    for (const k of Object.keys(names)) if (cov[k]) {
+      const ok = cov[k].ok || 0, other = Object.entries(cov[k]).filter(([x]) => x !== "ok");
+      h += `<tr><td>${names[k]}</td><td>${num(ok)}</td><td>${other.map(([x, n]) => num(n) + " " + esc(x)).join(", ") || "0"}</td></tr>`;
+    }
+    h += `</table><div class="stats">
+      <div class="stat"><b>${num(s.messages)}</b><span>messages</span></div>
+      <div class="stat"><b>${num(s.thread_replies)}</b><span>thread-only replies</span></div>
+      <div class="stat"><b>${num(s.users)}</b><span>users</span></div>
+      <div class="stat"><b>${num(Object.values(s.files || {}).reduce((a, b) => a + b, 0))}</b><span>files (${esc(Object.entries(s.files || {}).map(([k, v]) => v + " " + k).join(", ") || "none")})</span></div>
+    </div>`;
+    const dm = s.dm_coverage;
+    if (dm) h += `<div class="${dm.with_user_token < dm.active_humans ? "note" : "meta"}" style="margin-top:10px">DMs covered for ${num(dm.with_user_token)} of ${num(dm.active_humans)} active members (only people whose own token was pasted).</div>`;
+    if ((s.not_exported || []).length) {
+      h += `<details ${openGaps.has(j.id) ? "open" : ""} data-gaps="${j.id}"><summary>${s.not_exported.length} conversation(s) not exported</summary><table><tr><th>Conversation</th><th>Type</th><th>Reason</th></tr>
+        ${s.not_exported.map(x => `<tr><td>${esc(x.name || x.conversation)}</td><td>${esc(x.type)}</td><td>${esc(x.reason)}</td></tr>`).join("")}</table></details>`;
+    }
+    h += `</details>`;
+  }
+
+  if (resumeBoxes.has(j.id) && !active)
+    h += `<label>Tokens to resume with <span class="hint">(this server does not have them, e.g. after a restart)</span></label>
+      <textarea class="masked resume-tokens" spellcheck="false" placeholder="xoxp-..."></textarea>`;
+
+  h += `<div class="row">`;
+  if (active) h += `<button data-act="stop" ${st === "stopping" ? "disabled" : ""}>Stop</button>`;
+  if (canResume) h += `<button class="primary" data-act="resume">${resumeLabel}</button>`;
+  if (!active && st !== "retrying") h += `<a class="btn" href="/download/${j.id}"><button>Download zip</button></a>`;
+  if (j.keep_tokens) h += `<button data-act="forget">Forget saved tokens</button>`;
+  if (!active && st !== "retrying") h += `<button class="danger" data-act="delete">Delete</button>`;
+  h += `<span class="msg act-msg"></span></div>`;
+  h += `<details data-log="${j.id}" ${openLogs.has(j.id) ? "open" : ""}><summary>Log</summary><pre class="log">${esc(logCache[j.id] || "Loading…")}</pre></details>`;
+  h += `<div class="meta" style="margin-top:8px">Folder on the server: <code>${esc(j.export_path)}</code></div>`;
+  return h + `</section>`;
+}
+
+async function act(id, a, card) {
+  const msg = $(".act-msg", card);
+  try {
+    if (a === "stop") await api("POST", `/api/jobs/${id}/stop`, {});
+    if (a === "forget") await api("POST", `/api/jobs/${id}/forget-tokens`, {});
+    if (a === "delete") {
+      if (!confirm("Delete this export and all its files from the server? This cannot be undone.")) return;
+      await api("DELETE", `/api/jobs/${id}`);
+    }
+    if (a === "resume") {
+      const box = $(".resume-tokens", card);
+      const body = box && box.value.trim() ? { tokens: tokensFrom(box) } : {};
+      try { await api("POST", `/api/jobs/${id}/resume`, body); resumeBoxes.delete(id); }
+      catch (e) { if (e.data && e.data.need_tokens) { resumeBoxes.add(id); render(lastJobs);
+        const c = $(`section[data-id="${id}"]`); $(".resume-tokens", c)?.focus(); setMsg($(".act-msg", c), e.message, true); return; } throw e; }
+    }
+    refresh();
+  } catch (e) { setMsg(msg, e.message, true); }
+}
+
+let pointerDown = false;
+document.addEventListener("pointerdown", () => pointerDown = true, true);
+document.addEventListener("pointerup", () => setTimeout(() => pointerDown = false, 0), true);
+const cardHtml = {};
+
+function wire(card) {
+  card.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(card.dataset.id, b.dataset.act, card));
+  card.querySelectorAll("details[data-log]").forEach(d => d.ontoggle = () => { d.open ? openLogs.add(d.dataset.log) : openLogs.delete(d.dataset.log); if (d.open) loadLog(d.dataset.log); });
+  card.querySelectorAll("details[data-gaps]").forEach(d => d.ontoggle = () => d.open ? openGaps.add(d.dataset.gaps) : openGaps.delete(d.dataset.gaps));
+}
+
+// Replace only the cards whose content changed, so buttons under the cursor stay put.
+function render(jobs) {
+  const root = $("#jobs");
+  if (!jobs.length) { root.innerHTML = `<div class="card empty">No exports yet.</div>`; for (const k in cardHtml) delete cardHtml[k]; return; }
+  root.querySelector(".empty")?.remove();
+  const ids = new Set(jobs.map(j => j.id));
+  root.querySelectorAll("section[data-id]").forEach(el => { if (!ids.has(el.dataset.id)) { el.remove(); delete cardHtml[el.dataset.id]; } });
+  let prev = null;
+  for (const j of jobs) {
+    const html = jobCard(j);
+    let el = root.querySelector(`section[data-id="${j.id}"]`);
+    if (!el || cardHtml[j.id] !== html) {
+      const typed = el && $(".resume-tokens", el) ? $(".resume-tokens", el).value : "";
+      const tmp = document.createElement("div"); tmp.innerHTML = html;
+      const fresh = tmp.firstElementChild;
+      if (el) el.replaceWith(fresh); else root.appendChild(fresh);
+      el = fresh; cardHtml[j.id] = html; wire(el);
+      if (typed && $(".resume-tokens", el)) $(".resume-tokens", el).value = typed;
+      if (openLogs.has(j.id)) loadLog(j.id);
+    }
+    if (prev ? prev.nextElementSibling !== el : root.firstElementChild !== el) prev ? prev.after(el) : root.prepend(el);
+    prev = el;
+  }
+  openLogs.forEach(loadLog);
+}
+
+const logCache = {};
+async function loadLog(id) {
+  try { const r = await api("GET", `/api/jobs/${id}/log`);
+    let text = r.export_log.join("\n");
+    if (r.runner_log.some(l => l.trim() && !l.startsWith("==="))) text += "\n\n--- exporter errors ---\n" + r.runner_log.join("\n");
+    logCache[id] = text || "(empty)";
+  } catch (e) { logCache[id] = e.message; }
+  const pre = $(`details[data-log="${id}"] pre`);
+  if (pre) { const atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30; pre.textContent = logCache[id]; if (atEnd) pre.scrollTop = pre.scrollHeight; }
+}
+
+async function refresh() {
+  try { const r = await api("GET", "/api/jobs"); lastJobs = r.jobs;
+    // don't re-render while someone is typing into a resume box
+    if (!pointerDown && !(document.activeElement && document.activeElement.classList.contains("resume-tokens"))) render(r.jobs);
+    $("#dataDir").textContent = "Exports are stored on the server in " + r.data_dir + "/jobs/";
+  } catch (e) { $("#jobs").innerHTML = `<div class="card empty">Cannot reach the server: ${esc(e.message)}</div>`; }
+}
+refresh(); setInterval(refresh, 2500);
+</script>
+</body>
+</html>

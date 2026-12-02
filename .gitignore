@@ -1,0 +1,10 @@
+# export output, job state and any saved tokens never belong in git
+data/
+jobs/
+*.secret
+tokens*.txt
+.env
+.env.*
+__pycache__/
+*.pyc
+.DS_Store

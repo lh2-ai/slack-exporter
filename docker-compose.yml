@@ -1,0 +1,18 @@
+# Slack full export UI on http://127.0.0.1:8781
+# Data: ./data by default;
+# on EC2 set DATA_DIR_HOST, e.g.  DATA_DIR_HOST=/data/slack docker compose up -d --build
+# Published on the host's loopback only: the page accepts Slack tokens. Reach it on EC2
+# through an SSH or SSM tunnel (see README).
+services:
+  slack-full-export:
+    build: .
+    image: slack-exporter
+    ports:
+      - "127.0.0.1:8781:8781"
+    environment:
+      - ALLOWED_HOSTS=localhost:8781,127.0.0.1:8781
+      - UI_PASSWORD=${UI_PASSWORD:-}
+    volumes:
+      - ${DATA_DIR_HOST:-./data}:/data
+    restart: unless-stopped
+    stop_grace_period: 90s   # lets a running export checkpoint before the container stops
