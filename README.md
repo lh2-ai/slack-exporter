@@ -1,4 +1,4 @@
-# slack-full-export
+# slack-exporter
 
 Exports a whole Slack workspace on the Free or Pro plan: every channel, private channel, DM,
 group DM, thread reply, file, canvas, plus users, profiles, user groups, emoji, bookmarks and
@@ -6,7 +6,28 @@ group DM, thread reply, file, canvas, plus users, profiles, user groups, emoji, 
 or the command line. Standard library only: Python 3.9+, nothing to install.
 
 Slack's built-in export on Pro covers public channels only. This tool reads everything through
-the Web API instead.
+the Web API instead. There are no filters: no date range, no channel picker, no type switches.
+Every run takes everything the tokens can reach.
+
+## Quick start
+
+```bash
+git clone https://github.com/lh2-ai/slack-exporter.git
+cd slack-exporter
+./run.sh                                  # then open http://127.0.0.1:8781
+```
+
+You need a Slack app and a user token first; see the setup steps below.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `slack_full_export.py` | the exporter (command line; the UI runs it as a subprocess) |
+| `app.py`, `index.html` | the web UI: tokens, start, stop, resume, progress, zip download |
+| `run.sh` | starts the UI with the first Python 3.9+ it finds |
+| `Dockerfile`, `docker-compose.yml` | the same UI in a container (non-root, loopback-only port) |
+| `ec2/install-service.sh` | installs the UI as a systemd service on a Linux box |
 
 ## What the tokens can reach
 
@@ -64,13 +85,13 @@ Give the EBS volume about 1.5× that.
 
 1. Launch Amazon Linux 2023 or Ubuntu. Security group: **no inbound port except SSH** (or none at
    all with SSM). The UI is never exposed publicly.
-2. Copy this folder to the box:
+2. Get the code onto the box (Amazon Linux: `sudo dnf install -y git` first):
    ```bash
-   rsync -av --exclude data --exclude __pycache__ slack-full-export/ ec2-user@<host>:slack-full-export/
+   git clone https://github.com/lh2-ai/slack-exporter.git
    ```
 3. On the box, install it as a service (starts on boot, restarts on crash):
    ```bash
-   cd slack-full-export && sudo ./ec2/install-service.sh /data/slack-export
+   cd slack-exporter && sudo ./ec2/install-service.sh /data/slack-export
    ```
    Docker works too: `DATA_DIR_HOST=/data/slack-export docker compose up -d --build`.
 4. From your machine, open a tunnel and use the UI at http://localhost:8781:
@@ -98,7 +119,13 @@ python3 slack_full_export.py --check      # tokens from SLACK_TOKENS / SLACK_TOK
 python3 slack_full_export.py --out DIR    # run it again with the same --out to resume
 ```
 
-## Output (`jobs/<id>/export/`)
+## Output
+
+The UI writes each job to `<DATA_DIR>/jobs/<id>/export/` (`DATA_DIR` defaults to `./data`; the
+EC2 service uses the folder you passed to `install-service.sh`). Tokens are held in memory only,
+unless you tick "Keep the tokens on this server", which saves them to `jobs/<id>/tokens.secret`
+(mode 600). The zip download never includes them.
+
 
 | Path | Contents |
 |---|---|
