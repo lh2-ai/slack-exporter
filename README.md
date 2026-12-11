@@ -45,7 +45,10 @@ sees it.
 1. **OAuth & Permissions → User Token Scopes**:
    `channels:read channels:history groups:read groups:history im:read im:history mpim:read mpim:history users:read users:read.email users.profile:read usergroups:read team:read files:read bookmarks:read emoji:read reminders:read stars:read`
    (add `admin` for a workspace admin's token, to include access and integration logs).
-2. Install to workspace; copy the **User OAuth Token** (`xoxp-…`).
+2. Install to workspace; copy the **User OAuth Token** (`xoxp-…`). The token must start with
+   lowercase `xoxp-`. If a notes app or phone capitalized it to `Xoxp-`, Slack answers
+   `invalid_auth`; change the first letter back. Slack also adds the `identify` scope by itself;
+   that is expected.
 3. Leave the app **internal: do not distribute it**. Since 2025 Slack throttles message reads
    for distributed non-Marketplace apps to about one request a minute.
 4. Other members' tokens (only needed for their DMs): Slack hands a user their token at the end
